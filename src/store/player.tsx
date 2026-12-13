@@ -90,6 +90,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const playingRef = useRef(false); playingRef.current = playing;
   const timeRef = useRef(0); timeRef.current = time;
   const durRef = useRef(0); durRef.current = duration;
+  const soundWanted = useRef(true);     // o usuário quer som (false só se ele silenciou manualmente)
   const wantPlay = useRef(false);       // o usuário (ou a fila) quer que esteja tocando
   const gotEvent = useRef(false);
   const endedKey = useRef('');          // evita tratar o "fim" duas vezes
@@ -104,6 +105,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const post = useCallback((type: string, value?: number) => {
     frame.current?.contentWindow?.postMessage({ type, value, 'x-tiktok-player': true }, '*');
   }, []);
+  // O embed do TikTok começa mudo (autoplay). Ao pedir play, pedimos também o som, se o usuário não silenciou.
+  const playWithSound = useCallback(() => {
+    post('play');
+    if (soundWanted.current) post('unMute');
+  }, [post]);
 
   /* ---------- troca de faixa / recarga: zera o estado e arma os vigias ---------- */
   useEffect(() => {
@@ -124,10 +130,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // Player pronto mas não tocando (autoplay): tenta "play" uma vez e, se ainda assim não tocar, pede um toque.
   useEffect(() => {
     if (!ready || !currentId || !armed) return;
-    const a = setTimeout(() => { if (wantPlay.current && !playingRef.current) post('play'); }, 1500);
+    const a = setTimeout(() => { if (wantPlay.current && !playingRef.current) playWithSound(); }, 1500);
     const b = setTimeout(() => { if (wantPlay.current && !playingRef.current) setBlocked(true); }, 5000);
     return () => { clearTimeout(a); clearTimeout(b); };
-  }, [ready, currentId, nonce, armed, post]);
+  }, [ready, currentId, nonce, armed, playWithSound]);
 
   useEffect(() => {
     const restart = () => setNonce((n) => n + 1);
@@ -168,6 +174,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           setReady(true);
           if (v === 1) {
             setPlaying(true); setBuffering(false); setBlocked(false); setError(null);
+            if (soundWanted.current) post('unMute');
             retries.current = 0; failStreak.current = 0; hiddenPause.current = false;
           } else if (v === 2) {
             setPlaying(false); setBuffering(false);
@@ -220,7 +227,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const vis = () => {
       if (!document.hidden && hiddenPause.current && wantPlay.current) {
         hiddenPause.current = false;
-        post('play');
+        playWithSound();
       }
     };
     document.addEventListener('visibilitychange', vis);
@@ -273,7 +280,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!ms) return;
     const set = (a: MediaSessionAction, fn: MediaSessionActionHandler | null) => { try { ms.setActionHandler(a, fn); } catch { /* ação não suportada */ } };
-    set('play', () => { wantPlay.current = true; setArmed(true); post('play'); });
+    set('play', () => { wantPlay.current = true; setArmed(true); playWithSound(); });
     set('pause', () => { wantPlay.current = false; post('pause'); });
     set('stop', () => { wantPlay.current = false; post('pause'); });
     set('previoustrack', () => prevRef.current());
@@ -343,10 +350,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       toggle: () => {
         if (!armed) { wantPlay.current = true; setArmed(true); return; }
         if (playing) { wantPlay.current = false; post('pause'); }
-        else { wantPlay.current = true; setBlocked(false); post('play'); }
+        else { wantPlay.current = true; setBlocked(false); playWithSound(); }
       },
       seek: (s) => { post('seekTo', s); setTime(s); },
-      toggleMute: () => { post(muted ? 'unMute' : 'mute'); setMuted(!muted); },
+      toggleMute: () => { soundWanted.current = muted; post(muted ? 'unMute' : 'mute'); setMuted(!muted); },
       reload: () => { retries.current = 0; setNonce((n) => n + 1); },
       skip: () => { failStreak.current = 0; nextRef.current(false); },
       setSlot: setSlotEl,
