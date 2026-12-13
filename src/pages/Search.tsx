@@ -31,9 +31,13 @@ export default function Search() {
     return () => { clearTimeout(t); ctl.abort(); };
   }, [q, isLink]);
 
-  const term = q.trim().toLowerCase();
-  const videos = useMemo(() => (!term || isLink ? [] : Object.values(data.videos).filter((v) => `${v.title} ${v.author}`.toLowerCase().includes(term))), [data.videos, term, isLink]);
-  const playlists = useMemo(() => (!term || isLink ? [] : data.playlists.filter((p) => `${p.name} ${p.description}`.toLowerCase().includes(term))), [data.playlists, term, isLink]);
+  // Ignora maiúsculas e acentos; cada palavra digitada precisa aparecer (ex.: "phonk brasil" acha "Phonk BRASIL")
+  const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const term = norm(q).trim();
+  const words = useMemo(() => term.split(/\s+/).filter(Boolean), [term]);
+  const matches = (hay: string) => words.every((w) => norm(hay).includes(w));
+  const videos = useMemo(() => (!words.length || isLink ? [] : Object.values(data.videos).filter((v) => matches(`${v.title} ${v.author}`)).sort((a, b) => b.addedAt - a.addedAt)), [data.videos, words, isLink]);
+  const playlists = useMemo(() => (!words.length || isLink ? [] : data.playlists.filter((p) => matches(`${p.name} ${p.description}`))), [data.playlists, words, isLink]);
 
   const commit = () => { if (term && !isLink) dispatch({ t: 'addSearch', q: q.trim() }); };
   const already = res ? !!data.videos[res.video.id] : false;
@@ -94,7 +98,7 @@ export default function Search() {
           )}
           <section className="rounded-lg bg-surface-container-lowest border border-outline-variant px-5 py-4 flex items-start gap-3">
             <Icon name="info" className="text-[20px] text-tertiary mt-0.5" />
-            <p className="text-body-md text-on-surface-variant text-pretty">A busca filtra a sua biblioteca e aceita links de vídeos do TikTok. O TikTok não oferece uma API pública para buscar vídeos por nome, então não há busca no catálogo deles.</p>
+            <p className="text-body-md text-on-surface-variant text-pretty">A busca filtra a sua biblioteca por título, criador e nome de playlist (sem diferenciar maiúsculas e acentos) e aceita links de vídeos do TikTok. O TikTok não oferece uma API pública para buscar vídeos por nome, então não há busca no catálogo deles.</p>
           </section>
           {data.playlists.length > 0 && (
             <section className="flex flex-col gap-4">

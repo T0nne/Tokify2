@@ -161,6 +161,7 @@ interface Ctx {
 export type ModalState =
   | null
   | { kind: 'addUrl'; playlistId?: string }
+  | { kind: 'bulkAdd'; playlistId?: string }
   | { kind: 'playlist'; playlistId?: string; thenAddVideo?: string }
   | { kind: 'pickPlaylist'; videoId: string }
   | { kind: 'videoMenu'; videoId: string; playlistId?: string }

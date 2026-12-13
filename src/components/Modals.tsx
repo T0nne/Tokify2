@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useStore } from '../store/store';
 import { LinkError, parseTikTokUrl, resolveTikTok, type Resolved } from '../lib/tiktok';
 import { navigate } from '../lib/router';
@@ -80,6 +80,7 @@ function AddUrl({ playlistId }: { playlistId?: string }) {
             No TikTok: toque em <b>Compartilhar › Copiar link</b>. Links curtos (vm.tiktok.com) nem sempre podem ser lidos pelo navegador; se acontecer, use o link completo.
           </p>
           <Button type="submit" variant="primary" icon="link" loading={busy}>{busy ? 'Lendo link…' : 'Continuar'}</Button>
+          <button type="button" onClick={() => openModal({ kind: 'bulkAdd', playlistId })} className="text-label-lg text-primary hover:underline self-center">Adicionar várias de uma vez</button>
         </form>
       ) : (
         <div className="flex flex-col gap-4 animate-fade-up">
@@ -108,6 +109,131 @@ function AddUrl({ playlistId }: { playlistId?: string }) {
           </div>
         </div>
       )}
+    </Sheet>
+  );
+}
+
+function BulkAdd({ playlistId }: { playlistId?: string }) {
+  const { data, dispatch, closeModal, toast } = useStore();
+  const [text, setText] = useState('');
+  const [target, setTarget] = useState(playlistId ?? '');
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [report, setReport] = useState<{ ok: number; dup: number; fail: string[] } | null>(null);
+  const ctl = useRef<AbortController | null>(null);
+
+  useEffect(() => () => ctl.current?.abort(), []);
+
+  // Cada token separado por espaço/quebra de linha que contenha um link do TikTok, sem repetir
+  const links = useMemo(() => {
+    const seen = new Set<string>();
+    return text.split(/\s+/).filter((tok) => {
+      if (!tok || !parseTikTokUrl(tok) || seen.has(tok)) return false;
+      seen.add(tok);
+      return true;
+    });
+  }, [text]);
+
+  const run = async () => {
+    if (!links.length || busy) return;
+    const c = new AbortController();
+    ctl.current = c;
+    setBusy(true); setReport(null); setDone(0); setTotal(links.length);
+    const ids = new Set<string>();
+    const fail: string[] = [];
+    let ok = 0, dup = 0, next = 0;
+
+    const worker = async () => {
+      while (next < links.length && !c.signal.aborted) {
+        const link = links[next++];
+        try {
+          const r = await resolveTikTok(link, c.signal);
+          if (ids.has(r.video.id)) dup++;
+          else {
+            ids.add(r.video.id);
+            dispatch({ t: 'addVideo', video: { ...r.video, addedAt: data.videos[r.video.id]?.addedAt ?? Date.now() }, playlistId: target || undefined });
+            ok++;
+          }
+        } catch (e) {
+          if ((e as Error).name === 'AbortError') return;
+          fail.push(link);
+        }
+        setDone((d) => d + 1);
+      }
+    };
+
+    // 3 leituras em paralelo: rápido sem sobrecarregar o TikTok
+    await Promise.all([worker(), worker(), worker()]);
+    if (c.signal.aborted) return;
+    setBusy(false);
+    setReport({ ok, dup, fail });
+    if (ok) toast(`${plural(ok, 'vídeo adicionado', 'vídeos adicionados')}`, 'check_circle');
+  };
+
+  const cancel = () => { ctl.current?.abort(); setBusy(false); };
+  const pl = data.playlists.find((p) => p.id === target);
+
+  return (
+    <Sheet title="Adicionar várias de uma vez" onClose={() => { cancel(); closeModal(); }}>
+      <div className="flex flex-col gap-4">
+        {!report && (
+          <>
+            <label className="flex flex-col gap-2">
+              <span className="text-label-md text-on-surface-variant">Cole os links, um por linha</span>
+              <textarea value={text} onChange={(e) => setText(e.target.value)} disabled={busy} rows={6} placeholder={'https://www.tiktok.com/@usuario/video/…\nhttps://www.tiktok.com/@usuario/video/…'} className={`${inputCls} resize-y font-mono text-label-lg`} />
+            </label>
+            <p className="text-label-md text-on-surface-variant">{links.length ? `${plural(links.length, 'link encontrado', 'links encontrados')}` : 'Nenhum link do TikTok encontrado ainda.'}</p>
+            <label className="flex flex-col gap-2">
+              <span className="text-label-md text-on-surface-variant">Playlist (opcional)</span>
+              <select value={target} disabled={busy} onChange={(e) => setTarget(e.target.value)} className={inputCls}>
+                <option value="">Só na biblioteca</option>
+                {data.playlists.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </label>
+          </>
+        )}
+
+        {busy && (
+          <div className="flex flex-col gap-2 animate-fade-in" aria-live="polite">
+            <div className="h-2 rounded-full bg-surface-container-highest overflow-hidden">
+              <div className="h-full bg-primary transition-all duration-300" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+            </div>
+            <p className="text-label-md text-on-surface-variant">Lendo {done} de {total}…</p>
+          </div>
+        )}
+
+        {report && (
+          <div className="flex flex-col gap-3 animate-fade-up">
+            <p className="text-body-lg">
+              {report.ok ? `${plural(report.ok, 'vídeo salvo', 'vídeos salvos')}` : 'Nenhum vídeo novo salvo.'}
+              {pl && report.ok ? ` em “${pl.name}”` : ''}
+            </p>
+            {report.dup > 0 && <p className="text-label-md text-on-surface-variant">{plural(report.dup, 'link repetido ignorado', 'links repetidos ignorados')}</p>}
+            {report.fail.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <p className="text-label-md text-error">{plural(report.fail.length, 'link não pôde ser lido', 'links não puderam ser lidos')}. Você pode tentar de novo com eles:</p>
+                <textarea readOnly value={report.fail.join('\n')} rows={Math.min(6, report.fail.length)} className={`${inputCls} font-mono text-label-lg`} />
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="flex gap-3">
+          {busy ? (
+            <Button variant="ghost" onClick={cancel}>Cancelar</Button>
+          ) : report ? (
+            <>
+              <Button variant="ghost" onClick={() => { setReport(null); setText(report.fail.join('\n')); }} disabled={!report.fail.length}>Tentar os que falharam</Button>
+              <Button variant="primary" icon="check" onClick={closeModal} className="flex-1">Concluir</Button>
+            </>
+          ) : (
+            <Button variant="primary" icon="library_add" onClick={run} className="flex-1" disabled={!links.length}>
+              {links.length ? `Importar ${links.length}` : 'Importar'}
+            </Button>
+          )}
+        </div>
+      </div>
     </Sheet>
   );
 }
@@ -247,6 +373,7 @@ export function ModalHost() {
   if (!modal) return null;
   switch (modal.kind) {
     case 'addUrl': return <AddUrl key="a" playlistId={modal.playlistId} />;
+    case 'bulkAdd': return <BulkAdd key="b" playlistId={modal.playlistId} />;
     case 'playlist': return <PlaylistForm key={modal.playlistId ?? 'new'} playlistId={modal.playlistId} thenAddVideo={modal.thenAddVideo} />;
     case 'pickPlaylist': return <PickPlaylist videoId={modal.videoId} />;
     case 'videoMenu': return <VideoMenu videoId={modal.videoId} playlistId={modal.playlistId} />;
