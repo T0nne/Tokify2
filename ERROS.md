@@ -20,3 +20,8 @@
 - Fim do vídeo tratado duas vezes.
 - Erros do player ignorados.
 - Títulos "undefined".
+
+## Teste no Galaxy A15 (13/12, APK de depuração)
+- Notificação "Tocando seu som" aparece: OK.
+- Som continua parando quando o app sai da tela, mesmo com o serviço em primeiro plano. Tentativa seguinte: página se declara visível (sem garantia). Causa provável: o WebView suspende a mídia quando a janela fica oculta, e isso não é controlado pelo site.
+- Teclado: o modal de adicionar link ficava bugado. Corrigido com altura dinâmica (dvh), `interactive-widget=resizes-content` e rolagem do campo focado (a confirmar no celular).
