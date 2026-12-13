@@ -97,6 +97,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const retries = useRef(0);
   const failStreak = useRef(0);
   const hiddenPause = useRef(false);
+  const pauseRetries = useRef(0);      // quantas vezes retomamos após o player pausar sozinho
   const bootId = useRef(currentId);
   const metaTried = useRef(new Map<string, number>());
   const debug = useRef(false);
@@ -175,10 +176,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           if (v === 1) {
             setPlaying(true); setBuffering(false); setBlocked(false); setError(null);
             if (soundWanted.current) post('unMute');
-            retries.current = 0; failStreak.current = 0; hiddenPause.current = false;
+            retries.current = 0; failStreak.current = 0; hiddenPause.current = false; pauseRetries.current = 0;
           } else if (v === 2) {
             setPlaying(false); setBuffering(false);
             if (document.hidden && wantPlay.current) hiddenPause.current = true; // pausado pelo navegador em segundo plano
+            // Pausa que não foi o usuário (ele não tocou em pausar): o app tenta retomar, com limite
+            if (wantPlay.current && pauseRetries.current < 5) {
+              pauseRetries.current++;
+              setTimeout(() => { if (wantPlay.current && !playingRef.current) playWithSound(); }, 1000);
+            }
           } else if (v === 3) {
             setBuffering(true);
           } else if (v === 0) {
@@ -324,7 +330,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // No navegador comum a ponte não existe e nada acontece.
   useEffect(() => {
     try {
-      (window as unknown as { TokifyNative?: { setPlaying?: (on: boolean) => void } }).TokifyNative?.setPlaying?.(playing);
+      (window as unknown as { TokifyNative?: { setPlaying?: (on: boolean) => void } }).TokifyNative?.setPlaying?.(playing || wantPlay.current);
     } catch { /* ignora */ }
   }, [playing]);
 
