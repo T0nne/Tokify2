@@ -39,12 +39,27 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setSupportMultipleWindows(false);
 
-        web.setWebViewClient(new WebViewClient());   // links ficam dentro do app
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                // Faz a página achar que continua visível mesmo com o app em segundo plano,
+                // para o site e o player do TikTok não pausarem sozinhos ao sair da tela.
+                view.evaluateJavascript(KEEP_VISIBLE_JS, null);
+            }
+        });   // links ficam dentro do app
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "TokifyNative");
         web.resumeTimers();
         web.loadUrl(SITE);
     }
+
+    static final String KEEP_VISIBLE_JS =
+        "(function(){try{" +
+        "Object.defineProperty(document,'hidden',{configurable:true,get:function(){return false;}});" +
+        "Object.defineProperty(document,'visibilityState',{configurable:true,get:function(){return 'visible';}});" +
+        "document.addEventListener('visibilitychange',function(e){e.stopImmediatePropagation();},true);" +
+        "window.addEventListener('blur',function(e){e.stopImmediatePropagation();},true);" +
+        "}catch(e){}})();";
 
     @Override
     protected void onPause() {

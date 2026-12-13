@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import type React from 'react';
 import { useStore } from '../store/store';
 import { LinkError, parseTikTokUrl, resolveTikTok, type Resolved } from '../lib/tiktok';
 import { navigate } from '../lib/router';
 import { plural } from '../lib/format';
 import { Button, Icon, PlaylistCover, Thumb } from './ui';
+
+const scrollFocusIntoView = (e: React.FocusEvent<HTMLElement>) => {
+  const el = e.currentTarget;
+  setTimeout(() => el.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350);
+};
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
@@ -16,7 +22,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm animate-fade-in" onClick={onClose} />
-      <div className="relative w-full sm:max-w-md max-h-[88vh] overflow-y-auto rounded-t-xl sm:rounded-xl bg-surface-container-low border border-outline-variant shadow-2xl animate-sheet-up sm:animate-pop safe-bottom">
+      <div className="relative w-full sm:max-w-md max-h-[88dvh] overflow-y-auto rounded-t-xl sm:rounded-xl bg-surface-container-low border border-outline-variant shadow-2xl animate-sheet-up sm:animate-pop safe-bottom">
         <div className="sticky top-0 z-10 bg-surface-container-low/95 flex items-center justify-between px-5 pt-4 pb-3">
           <h2 className="font-headline text-title-lg">{title}</h2>
           <button type="button" aria-label="Fechar" onClick={onClose} className="w-9 h-9 rounded-full text-on-surface-variant hover:bg-surface-container-high flex items-center justify-center">
@@ -73,7 +79,7 @@ function AddUrl({ playlistId }: { playlistId?: string }) {
         <form onSubmit={check} className="flex flex-col gap-4">
           <label className="flex flex-col gap-2">
             <span className="text-label-md text-on-surface-variant">Link do vídeo</span>
-            <input autoFocus inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.tiktok.com/@usuario/video/…" className={inputCls} />
+            <input autoFocus inputMode="url" onFocus={scrollFocusIntoView} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.tiktok.com/@usuario/video/…" className={inputCls} />
           </label>
           {err && <p role="alert" className="text-body-md text-error animate-fade-in">{err}</p>}
           <p className="text-label-md text-on-surface-variant text-pretty">
@@ -181,7 +187,7 @@ function BulkAdd({ playlistId }: { playlistId?: string }) {
           <>
             <label className="flex flex-col gap-2">
               <span className="text-label-md text-on-surface-variant">Cole os links, um por linha</span>
-              <textarea value={text} onChange={(e) => setText(e.target.value)} disabled={busy} rows={6} placeholder={'https://www.tiktok.com/@usuario/video/…\nhttps://www.tiktok.com/@usuario/video/…'} className={`${inputCls} resize-y font-mono text-label-lg`} />
+              <textarea onFocus={scrollFocusIntoView} value={text} onChange={(e) => setText(e.target.value)} disabled={busy} rows={6} placeholder={'https://www.tiktok.com/@usuario/video/…\nhttps://www.tiktok.com/@usuario/video/…'} className={`${inputCls} resize-y font-mono text-label-lg`} />
             </label>
             <p className="text-label-md text-on-surface-variant">{links.length ? `${plural(links.length, 'link encontrado', 'links encontrados')}` : 'Nenhum link do TikTok encontrado ainda.'}</p>
             <label className="flex flex-col gap-2">
