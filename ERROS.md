@@ -9,6 +9,7 @@
 2. **Áudio para quando o app sai da tela / vai para segundo plano** (confirmado pelo usuário em 13/12: só toca com o Chrome aberto)
    - Já existe: um WAV silencioso em loop (`src/store/player.tsx`, efeito do `anchor`) toca enquanto o player está tocando, para manter a sessão de mídia da página e os controles na tela de bloqueio.
    - Causa provável: o Chrome no Android suspende a página/iframe quando o app sai da tela, e o próprio player do TikTok pode pausar ao ficar oculto. O código não controla o player do TikTok, então não há como impedir essa pausa só com o site.
+   - 13/12: instalado como PWA (commit 1c46eaa) — o usuário testou e continua parando fora do app. Não resolvido por código.
    - Não resolvido por código. Caminhos a testar: instalar na tela inicial (PWA) e medir; ou um app Android nativo (WebView com serviço de mídia), que exige protótipo.
    - Causa: o vídeo roda dentro de um iframe do TikTok. Chrome no Android costuma pausar iframes e mídia de origem cruzada quando a aba fica oculta. A Media Session e o áudio silencioso ajudam nos controles da tela de bloqueio, mas não garantem que o TikTok continue tocando.
    - Limite da plataforma web: não é possível ter o comportamento de app nativo (Spotify) só com o navegador.
