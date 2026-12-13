@@ -20,7 +20,14 @@ function load(): AppData {
     if (!raw) return emptyData();
     const p = JSON.parse(raw) as AppData;
     if (p.version !== 1) return emptyData();
-    return { ...emptyData(), ...p, player: { ...emptyData().player, ...p.player } };
+    const base = emptyData();
+    const videos: AppData['videos'] = {};
+    for (const [id, v] of Object.entries(p.videos ?? {})) {
+      const t = (v.title ?? '').trim();
+      const bad = !t || /^(undefined|null)$/i.test(t);
+      videos[id] = { ...v, title: bad ? (v.author && v.author !== '@tiktok' ? `Vídeo de ${v.author}` : 'Vídeo do TikTok') : t, author: v.author || '@tiktok' };
+    }
+    return { ...base, ...p, videos, player: { ...base.player, ...p.player } };
   } catch {
     return emptyData();
   }
@@ -131,8 +138,10 @@ interface Ctx {
   data: AppData;
   dispatch: (a: Action) => void;
   // Ações de alto nível
-  play: (videoId: string, playlistId?: string | null, opts?: { quiet?: boolean }) => void;
-  next: (auto?: boolean) => void;
+  /** queue: lista (IDs) em que o vídeo foi escolhido; sem ela usa a ordem da biblioteca. */
+  play: (videoId: string, playlistId?: string | null, queue?: string[]) => void;
+  /** Retorna true se avançou para outra faixa. */
+  next: (auto?: boolean) => boolean;
   prev: () => void;
   toggleShuffle: () => void;
   cycleRepeat: () => void;
@@ -193,24 +202,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return d.player.queue.filter((id) => d.videos[id]);
   };
 
-  const play = useCallback((videoId: string, playlistId: string | null = null) => {
+  const play = useCallback((videoId: string, playlistId: string | null = null, queueIds?: string[]) => {
     const d = dataRef.current;
     const ctx = playlistId ?? null;
-    const queue = ctx ? [] : d.player.contextPlaylistId === null && d.player.queue.includes(videoId) ? d.player.queue : [videoId];
+    let queue: string[] = [];
+    if (!ctx) {
+      const library = Object.values(d.videos).sort((a, b) => b.addedAt - a.addedAt).map((v) => v.id);
+      const base = (queueIds && queueIds.length ? queueIds : library).filter((id) => d.videos[id]);
+      queue = base.includes(videoId) ? base : [videoId, ...base];
+    }
     dispatch({ t: 'player', patch: { currentId: videoId, contextPlaylistId: ctx, queue } });
     dispatch({ t: 'pushHistory', id: videoId });
   }, []);
 
-  const step = useCallback((dir: 1 | -1, auto: boolean) => {
+  const step = useCallback((dir: 1 | -1, auto: boolean): boolean => {
     const d = dataRef.current;
     const q = queueFor(d, d.player.contextPlaylistId);
-    if (!q.length) return;
+    if (!q.length) return false;
     const cur = d.player.currentId ? q.indexOf(d.player.currentId) : -1;
     if (auto && d.player.repeat === 'one' && d.player.currentId) {
       // Reinicia o mesmo vídeo trocando a chave de reprodução
       dispatch({ t: 'player', patch: { currentId: d.player.currentId } });
       window.dispatchEvent(new CustomEvent('tokify:restart'));
-      return;
+      return true;
     }
     let nextIdx: number;
     if (d.player.shuffle && q.length > 1 && dir === 1) {
@@ -220,13 +234,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       nextIdx = cur + dir;
       if (nextIdx >= q.length) {
         if (d.player.repeat === 'all' || !auto) nextIdx = 0;
-        else return; // fim da fila
+        else return false; // fim da fila
       }
       if (nextIdx < 0) nextIdx = q.length - 1;
     }
     const id = q[nextIdx];
     dispatch({ t: 'player', patch: { currentId: id } });
     dispatch({ t: 'pushHistory', id });
+    return true;
   }, []);
 
   const value = useMemo<Ctx>(

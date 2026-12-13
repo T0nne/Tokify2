@@ -42,12 +42,31 @@ export default function PlayerPage() {
             <Thumb src={cur.thumbnail} alt="" className="absolute inset-0 w-full h-full opacity-40" />
           </div>
           <div className="min-h-[44px] text-center" aria-live="polite">
-            {!p.ready && !p.loadTimedOut && <span className="inline-flex items-center gap-2 text-label-md text-on-surface-variant"><span className="w-4 h-4 rounded-full border-2 border-primary border-t-transparent animate-spin" />Carregando player do TikTok…</span>}
-            {p.loadTimedOut && !p.ready && (
+            {!p.armed && (
+              <Button variant="primary" icon="play_arrow" fillIcon onClick={p.toggle}>Tocar</Button>
+            )}
+            {p.armed && !p.ready && !p.loadTimedOut && !p.error && <span className="inline-flex items-center gap-2 text-label-md text-on-surface-variant"><span className="w-4 h-4 rounded-full border-2 border-primary border-t-transparent animate-spin" />Carregando player do TikTok…</span>}
+            {p.armed && p.blocked && !p.error && (
               <div className="flex flex-col items-center gap-2 animate-fade-in">
-                <p className="text-label-md text-on-surface-variant text-pretty">O TikTok não respondeu. O vídeo pode ser privado, ter sido removido ou não permitir incorporação.</p>
+                <p className="text-label-md text-on-surface-variant text-pretty">O navegador bloqueou o início automático. Toque no vídeo (ou em Tocar) para continuar.</p>
+                <Button variant="primary" icon="play_arrow" fillIcon onClick={p.toggle} className="!py-1.5">Tocar</Button>
+              </div>
+            )}
+            {p.armed && p.loadTimedOut && !p.error && (
+              <div className="flex flex-col items-center gap-2 animate-fade-in">
+                <p className="text-label-md text-on-surface-variant text-pretty">O TikTok está demorando para responder.</p>
                 <div className="flex gap-2">
                   <Button icon="refresh" onClick={p.reload} className="!py-1.5">Tentar de novo</Button>
+                  <a href={cur.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-5 py-1.5 rounded-full bg-primary-container text-on-primary-container text-label-lg"><Icon name="open_in_new" className="text-[18px]" />Abrir no TikTok</a>
+                </div>
+              </div>
+            )}
+            {p.error && (
+              <div className="flex flex-col items-center gap-2 animate-fade-in">
+                <p role="alert" className="text-label-md text-on-surface-variant text-pretty">{p.error}</p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button icon="refresh" onClick={p.reload} className="!py-1.5">Tentar de novo</Button>
+                  <Button icon="skip_next" onClick={p.skip} className="!py-1.5">Pular</Button>
                   <a href={cur.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-5 py-1.5 rounded-full bg-primary-container text-on-primary-container text-label-lg"><Icon name="open_in_new" className="text-[18px]" />Abrir no TikTok</a>
                 </div>
               </div>
@@ -77,7 +96,7 @@ export default function PlayerPage() {
                 <div className="flex justify-between font-mono text-mono-sm text-on-surface-variant tabular-nums"><span>{formatTime(p.time)}</span><span>{formatTime(p.duration)}</span></div>
               </>
             ) : (
-              <p className="text-label-md text-on-surface-variant">{p.ready ? 'O player não informou o tempo deste vídeo; use os controles dentro do vídeo.' : 'Aguardando o player…'}</p>
+              <p className="text-label-md text-on-surface-variant">{!p.armed ? 'Toque em Tocar para iniciar.' : p.ready ? 'O player ainda não informou o tempo deste vídeo.' : 'Aguardando o player…'}</p>
             )}
           </div>
 

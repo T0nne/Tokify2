@@ -88,7 +88,7 @@ export async function resolveTikTok(input: string, signal?: AbortSignal): Promis
     const author = api.username ? `@${api.username}` : '@tiktok';
     return {
       hasMetadata: !!api.title || !!api.thumbnail,
-      video: { id: api.videoId, url: api.url, title: api.title?.trim() || `Vídeo de ${author}`, author, thumbnail: api.thumbnail },
+      video: { id: api.videoId, url: api.url, title: api.title?.trim() || fallbackTitle(author), author, thumbnail: api.thumbnail },
     };
   }
 
@@ -111,10 +111,37 @@ export async function resolveTikTok(input: string, signal?: AbortSignal): Promis
     video: {
       id: videoId,
       url: username ? `https://www.tiktok.com/@${username}/video/${videoId}` : parsed.url,
-      title: title || `Vídeo de ${author}`,
+      title: title || fallbackTitle(author),
       author,
       thumbnail: meta?.thumbnail_url,
     },
+  };
+}
+
+/** Nome amigável quando o TikTok não informa o título. Nunca inventa um título real. */
+export const fallbackTitle = (author?: string): string =>
+  author && author !== '@tiktok' ? `Vídeo de ${author}` : 'Vídeo do TikTok';
+
+/** true se o título é vazio/inválido ou é apenas o nome de reserva (ou seja, ainda vale tentar buscar o real). */
+export const isFallbackTitle = (t?: string): boolean => {
+  const v = (t ?? '').trim();
+  return !v || /^(undefined|null)$/i.test(v) || /^Vídeo de @/.test(v) || v === 'Vídeo do TikTok';
+};
+
+export interface VideoMeta { title?: string; author?: string; thumbnail?: string }
+
+/** Busca título/autor/miniatura atuais de um vídeo (servidor primeiro, depois oEmbed direto). null se nada voltou. */
+export async function fetchVideoMeta(url: string, signal?: AbortSignal): Promise<VideoMeta | null> {
+  const api = await fetchApi(url, signal);
+  if (api) {
+    return { title: api.title?.trim() || undefined, author: api.username ? `@${api.username}` : undefined, thumbnail: api.thumbnail };
+  }
+  const o = await fetchOEmbed(url, signal);
+  if (!o) return null;
+  return {
+    title: o.title?.trim() || undefined,
+    author: o.author_unique_id ? `@${o.author_unique_id}` : undefined,
+    thumbnail: o.thumbnail_url,
   };
 }
 

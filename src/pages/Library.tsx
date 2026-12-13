@@ -47,13 +47,13 @@ export default function Library({ tab }: { tab: Tab }) {
 
       {tab === 'videos' && (all.length === 0
         ? <EmptyState icon="video_library" title="Nenhum vídeo salvo" body="Adicione links do TikTok para montar sua biblioteca." action={<Button variant="primary" icon="add_link" onClick={() => openModal({ kind: 'addUrl' })}>Adicionar link</Button>} />
-        : <div className="flex flex-col gap-1">{all.map((v, i) => <VideoRow key={v.id} video={v} index={i} />)}</div>)}
+        : <div className="flex flex-col gap-1">{all.map((v, i) => <VideoRow key={v.id} video={v} index={i} queue={all.map((x) => x.id)} />)}</div>)}
 
       {tab === 'liked' && (liked.length === 0
         ? <EmptyState icon="favorite" title="Sem favoritos ainda" body="Toque no coração de qualquer vídeo para guardá-lo aqui." />
         : <>
-            <div><Button variant="primary" icon="play_arrow" fillIcon onClick={() => { play(liked[0].id); dispatch({ t: 'player', patch: { queue: liked.map((v) => v.id) } }); navigate('/player'); }}>Tocar favoritos</Button></div>
-            <div className="flex flex-col gap-1">{liked.map((v, i) => <VideoRow key={v.id} video={v} index={i} />)}</div>
+            <div><Button variant="primary" icon="play_arrow" fillIcon onClick={() => { play(liked[0].id, null, liked.map((v) => v.id)); navigate('/player'); }}>Tocar favoritos</Button></div>
+            <div className="flex flex-col gap-1">{liked.map((v, i) => <VideoRow key={v.id} video={v} index={i} queue={liked.map((x) => x.id)} />)}</div>
           </>)}
 
       {tab === 'recent' && (recent.length === 0
@@ -62,7 +62,7 @@ export default function Library({ tab }: { tab: Tab }) {
             <div><Button icon="delete_sweep" onClick={() => openModal({ kind: 'confirm', title: 'Limpar histórico?', body: 'Os vídeos continuam na biblioteca; só o histórico de reprodução é apagado.', confirmLabel: 'Limpar', onConfirm: () => dispatch({ t: 'clearHistory' }) })}>Limpar histórico</Button></div>
             <div className="flex flex-col gap-1">
               {recent.map(({ v, at }) => (
-                <div key={v.id} className="flex flex-col"><span className="px-3 pt-2 text-label-md text-outline">{timeAgo(at)}</span><VideoRow video={v} /></div>
+                <div key={v.id} className="flex flex-col"><span className="px-3 pt-2 text-label-md text-outline">{timeAgo(at)}</span><VideoRow video={v} queue={recent.map((x) => x.v.id)} /></div>
               ))}
             </div>
           </>)}

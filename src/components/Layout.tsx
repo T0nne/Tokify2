@@ -116,7 +116,7 @@ export function MiniPlayer() {
           <div className="min-w-0">
             <p className="font-title text-title-md truncate">{cur.title}</p>
             <div className="flex items-center gap-2">
-              <span className="text-body-md text-on-surface-variant truncate">{cur.author}</span>
+              <span className={`text-body-md truncate ${p.blocked || p.error ? 'text-primary' : 'text-on-surface-variant'}`}>{p.error ? 'Erro • toque para abrir' : p.blocked ? 'Toque ▶ para continuar' : cur.author}</span>
               <span className="hidden md:inline px-1.5 py-0.5 rounded-sm bg-surface-container-high text-secondary text-label-md shrink-0">TikTok</span>
             </div>
           </div>
@@ -151,7 +151,7 @@ export function MiniPlayer() {
 export function PlayPause({ size = 40, big }: { size?: number; big?: boolean }) {
   const p = usePlayer();
   const { data } = useStore();
-  const loading = !!data.player.currentId && !p.ready && !p.loadTimedOut;
+  const loading = !!data.player.currentId && p.armed && ((!p.ready && !p.loadTimedOut && !p.error) || p.buffering) && !p.playing;
   return (
     <button
       type="button"

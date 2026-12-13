@@ -7,16 +7,16 @@ import { formatTime } from '../lib/format';
 import { Equalizer, FavButton, Icon, Thumb } from './ui';
 
 export function VideoRow({
-  video, index, playlistId, drag,
+  video, index, playlistId, drag, queue,
 }: {
-  video: Video; index?: number; playlistId?: string;
+  video: Video; index?: number; playlistId?: string; queue?: string[];
   drag?: { onStart: () => void; onOver: () => void; onDrop: () => void; over: boolean };
 }) {
   const { data, play, openModal } = useStore();
   const p = usePlayer();
   const isCur = data.player.currentId === video.id;
   const [grabbed, setGrabbed] = useState(false);
-  const go = () => { play(video.id, playlistId ?? null); navigate('/player'); };
+  const go = () => { play(video.id, playlistId ?? null, queue); navigate('/player'); };
   return (
     <div
       draggable={!!drag && grabbed}

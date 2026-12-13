@@ -103,7 +103,7 @@ export default function Home() {
               )}
               <div className="rounded-lg bg-surface-container border border-outline-variant divide-y divide-outline-variant overflow-hidden">
                 {shown.map((v) => (
-                  <button key={v.id} type="button" onClick={() => { play(v.id); navigate('/player'); }} className="w-full px-4 py-3 flex items-center justify-between gap-4 hover:bg-surface-container-high transition-colors text-left">
+                  <button key={v.id} type="button" onClick={() => { play(v.id, null, shown.map((x) => x.id)); navigate('/player'); }} className="w-full px-4 py-3 flex items-center justify-between gap-4 hover:bg-surface-container-high transition-colors text-left">
                     <div className="flex items-center gap-3 min-w-0">
                       <Thumb src={v.thumbnail} alt="" className="w-11 h-11 rounded-sm shrink-0" />
                       <div className="min-w-0">

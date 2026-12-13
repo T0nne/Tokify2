@@ -128,7 +128,7 @@ export default function Search() {
           )}
           <section className="flex flex-col gap-3">
             <SectionTitle>Vídeos</SectionTitle>
-            {videos.length ? <div className="flex flex-col gap-1" onClick={commit}>{videos.map((v) => <VideoRow key={v.id} video={v} />)}</div>
+            {videos.length ? <div className="flex flex-col gap-1" onClick={commit}>{videos.map((v) => <VideoRow key={v.id} video={v} queue={videos.map((x) => x.id)} />)}</div>
               : playlists.length === 0 && <EmptyState icon="search_off" title="Nada encontrado" body={`Nenhum resultado para “${q.trim()}” na sua biblioteca. Para trazer um vídeo novo, cole o link dele aqui.`} />}
           </section>
         </>
