@@ -50,6 +50,9 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "TokifyNative");
         web.resumeTimers();
+        // Mantém o processo da página com prioridade alta mesmo quando o app sai da tela,
+        // senão o Android deixa a página "congelada" e o player não recebe comandos de retomada.
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         web.loadUrl(SITE);
     }
 
