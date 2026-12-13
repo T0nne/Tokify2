@@ -57,7 +57,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
     const loadAudio = async () => {
       try {
-        // Chama a API da Vercel que extrai o MP4 direto do TikTok
         const res = await fetch(`/api/extract?url=${encodeURIComponent(cur.url)}`);
         const data = await res.json();
 
@@ -67,10 +66,17 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
         if (audioRef.current) {
           audioRef.current.src = data.audioUrl;
-          // O play() pode ser bloqueado pelo navegador se não vier de um clique direto,
-          // mas como o usuário clicou na faixa, geralmente funciona.
-          await audioRef.current.play();
-          setReady(true);
+          try {
+            await audioRef.current.play();
+            setReady(true);
+          } catch (playErr: any) {
+            // Se o navegador bloquear o autoplay, avisamos a UI
+            if (playErr.name === 'NotAllowedError') {
+              setError('Toque no play para iniciar o áudio.');
+            } else {
+              throw playErr;
+            }
+          }
         }
       } catch (err: any) {
         if (!isCancelled) {
@@ -86,12 +92,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     return () => { isCancelled = true; };
   }, [currentId, cur?.url, toast]);
 
-  // 2. Controles Nativos do Player (Eventos do elemento <audio>)
+  // 2. Controles Nativos
   const toggle = useCallback(() => {
     if (!audioRef.current) return;
-    if (playing) audioRef.current.pause();
-    else audioRef.current.play().catch(() => setError('Bloqueado pelo navegador'));
-  }, [playing]);
+    // Usa o estado real do elemento HTML, não o estado do React (evita stale state)
+    if (audioRef.current.paused) {
+      audioRef.current.play().catch(() => setError('Bloqueado pelo navegador'));
+    } else {
+      audioRef.current.pause();
+    }
+  }, []);
 
   const seek = useCallback((s: number) => {
     if (audioRef.current) audioRef.current.currentTime = s;
@@ -99,26 +109,30 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const toggleMute = useCallback(() => {
     if (audioRef.current) {
-      audioRef.current.muted = !muted;
-      setMuted(!muted);
+      audioRef.current.muted = !audioRef.current.muted;
+      setMuted(audioRef.current.muted);
     }
-  }, [muted]);
+  }, []);
 
   const skip = useCallback(() => {
     nextRef.current(false);
   }, []);
 
-  // 3. Media Session API (Tela de bloqueio / Notificação)
+  // 3. Media Session API
   const ms = typeof navigator !== 'undefined' && 'mediaSession' in navigator ? navigator.mediaSession : undefined;
 
   useEffect(() => {
     if (!ms) return;
-    const set = (a: MediaSessionAction, fn: MediaSessionActionHandler | null) => { try { ms.setActionHandler(a, fn); } catch { /* ignore */ } };
+    const set = (a: MediaSessionAction, fn: MediaSessionActionHandler | null) => { 
+      try { ms.setActionHandler(a, fn); } catch { /* ignore */ } 
+    };
+    
     set('play', () => audioRef.current?.play());
     set('pause', () => audioRef.current?.pause());
     set('nexttrack', () => nextRef.current(false));
     set('previoustrack', () => prevRef.current());
     set('seekto', (d) => { if (typeof d.seekTime === 'number' && audioRef.current) audioRef.current.currentTime = d.seekTime; });
+    
     return () => (['play', 'pause', 'nexttrack', 'previoustrack', 'seekto'] as MediaSessionAction[]).forEach((a) => set(a, null));
   }, [ms]);
 
@@ -138,12 +152,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [ms, cur, ctxName]);
 
   useEffect(() => { if (ms) ms.playbackState = !cur ? 'none' : playing ? 'playing' : 'paused'; }, [ms, playing, cur]);
+  
   useEffect(() => {
     if (!ms || !duration) return;
     try { ms.setPositionState({ duration, position: Math.min(time, duration), playbackRate: 1 }); } catch { /* ignore */ }
   }, [ms, duration, Math.floor(time)]);
 
-  // 4. Metadados (Título, Capa)
+  // 4. Metadados
   const refreshMeta = useCallback(async (id: string) => {
     const v = dataRef.current.videos[id];
     if (!v || !needsMeta(v)) return;
@@ -151,10 +166,12 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     metaTried.current.set(id, Date.now());
     const meta = await fetchVideoMeta(v.url);
     if (!meta) return;
+    
     const patch: Partial<Video> = {};
     if (meta.title && isFallbackTitle(v.title)) patch.title = meta.title;
     if (meta.thumbnail && meta.thumbnail !== v.thumbnail) patch.thumbnail = meta.thumbnail;
     if (meta.author && (!v.author || v.author === '@tiktok')) patch.author = meta.author;
+    
     if (Object.keys(patch).length) dispatch({ t: 'patchVideo', id, patch });
   }, [dispatch]);
 
@@ -182,10 +199,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   return (
     <C.Provider value={value}>
       {children}
-      {/* Tag de áudio nativa escondida no DOM */}
+      
+      {/* A MÁGICA ACONTECE AQUI: opacity 0.01 em vez de display: none */}
       <audio
         ref={audioRef}
-        className="hidden"
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '1px',
+          height: '1px',
+          opacity: 0.01,
+          pointerEvents: 'none',
+          zIndex: -1
+        }}
         onPlay={() => { setPlaying(true); setBuffering(false); }}
         onPause={() => setPlaying(false)}
         onWaiting={() => setBuffering(true)}
