@@ -312,6 +312,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     try { ms.setPositionState({ duration, position: Math.min(time, duration), playbackRate: 1 }); } catch { /* ignore */ }
   }, [ms, hasProgress, duration, Math.floor(time)]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // App Android (casca nativa): avisa quando está tocando, para o serviço em primeiro plano manter o som.
+  // No navegador comum a ponte não existe e nada acontece.
+  useEffect(() => {
+    try {
+      (window as unknown as { TokifyNative?: { setPlaying?: (on: boolean) => void } }).TokifyNative?.setPlaying?.(playing);
+    } catch { /* ignora */ }
+  }, [playing]);
+
   // Áudio silencioso: dá à página uma sessão de mídia própria, para os controles do sistema aparecerem
   // mesmo com o som vindo do iframe do TikTok. Segue o estado real do player.
   useEffect(() => {
