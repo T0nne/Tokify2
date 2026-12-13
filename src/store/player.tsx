@@ -312,6 +312,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     try { ms.setPositionState({ duration, position: Math.min(time, duration), playbackRate: 1 }); } catch { /* ignore */ }
   }, [ms, hasProgress, duration, Math.floor(time)]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Estado detalhado para a notificação do app Android (diagnóstico); no navegador não faz nada.
+  useEffect(() => {
+    const label = error ? 'erro' : blocked ? 'toque para continuar' : playing ? 'tocando' : buffering ? 'carregando' : 'pausado';
+    try {
+      (window as unknown as { TokifyNative?: { setStatus?: (s: string) => void } }).TokifyNative?.setStatus?.(label);
+    } catch { /* ignora */ }
+  }, [playing, buffering, blocked, error]);
+
   // App Android (casca nativa): avisa quando está tocando, para o serviço em primeiro plano manter o som.
   // No navegador comum a ponte não existe e nada acontece.
   useEffect(() => {

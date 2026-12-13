@@ -62,6 +62,22 @@ public class MainActivity extends Activity {
         "}catch(e){}})();";
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        appStatus("app na tela");
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        appStatus("app fora da tela");
+    }
+
+    private void appStatus(String s) {
+        if (PlaybackService.running) startService(new Intent(this, PlaybackService.class).putExtra("app", s));
+    }
+
+    @Override
     protected void onPause() {
         // Não chamamos web.onPause(): assim o WebView (e o áudio) continua com o app em segundo plano.
         super.onPause();
@@ -75,6 +91,14 @@ public class MainActivity extends Activity {
 
     /** Ponte chamada pelo site: avisa quando está tocando ou pausado. */
     class Bridge {
+        @JavascriptInterface
+        public void setStatus(final String status) {
+            runOnUiThread(() -> {
+                if (!PlaybackService.running) return;
+                startService(new Intent(MainActivity.this, PlaybackService.class).putExtra("web", status));
+            });
+        }
+
         @JavascriptInterface
         public void setPlaying(final boolean on) {
             runOnUiThread(() -> {
