@@ -25,3 +25,4 @@
 - Notificação "Tocando seu som" aparece: OK.
 - Som continua parando quando o app sai da tela, mesmo com o serviço em primeiro plano. Tentativa seguinte: página se declara visível (sem garantia). Causa provável: o WebView suspende a mídia quando a janela fica oculta, e isso não é controlado pelo site.
 - Teclado: o modal de adicionar link ficava bugado. Corrigido com altura dinâmica (dvh), `interactive-widget=resizes-content` e rolagem do campo focado (a confirmar no celular).
+- 13/12 (APK 7a55ada, WebView com prioridade de renderização alta): notificação mostra "Site: pausado · App: fora da tela" ao sair do app. Retomada automática do site não impede a pausa. Hipóteses restantes: o player do TikTok recusa tocar com a página oculta, ou o WebView congela a página. Sem depurador remoto não há como confirmar daqui. Pendente: decisão do usuário sobre aceitar o limite do player do TikTok ou outra abordagem.
