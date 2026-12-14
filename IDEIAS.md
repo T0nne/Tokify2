@@ -14,5 +14,11 @@ Conceito: um app com cara de player de música (estilo Spotify) para organizar v
 - Revisão rápida: um vídeo aleatório da biblioteca com sua nota.
 - Marcar um trecho de um vídeo com comentário.
 
+## Técnico (limpeza e organização)
+- Limpar código morto do player, mantendo os campos que a tela usa (`armed`, `blocked`, `hasProgress`, `reload`, `setSlot`). Lição da tentativa anterior: remover campos sem ajustar a tela quebra o build.
+- Centralizar o tratamento de erros do player em um lugar só, com mensagens claras para cada caso.
+- Separar a lógica de reprodução dos componentes de tela, para testar sem o navegador.
+- Testes automatizados do fluxo de playlist (adicionar, tocar, avançar, exportar, importar).
+
 ## Fora do escopo por enquanto
 - Tocar o som dos vídeos com a tela desligada (limite do player do TikTok; não será feito por download de áudio de terceiros).
