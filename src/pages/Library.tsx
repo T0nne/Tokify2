@@ -1,4 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
+import type { Playlist } from '../types';
+import { buildBackup, backupFilename, freeName, parseBackup, saveBackupFile } from '../lib/backup';
+import { uid } from '../lib/format';
 import { Link, navigate } from '../lib/router';
 import { useStore } from '../store/store';
 import { plural, timeAgo } from '../lib/format';
@@ -14,16 +17,64 @@ const TABS: { id: Tab; label: string; to: string }[] = [
 ];
 
 export default function Library({ tab }: { tab: Tab }) {
-  const { data, openModal, dispatch, play } = useStore();
+  const { data, openModal, dispatch, play, toast } = useStore();
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const exportLibrary = async () => {
+    try {
+      await saveBackupFile(JSON.stringify(buildBackup(data), null, 2), backupFilename());
+    } catch {
+      toast('Não consegui exportar a biblioteca.', 'error');
+    }
+  };
+
+  const importLibrary = async (file: File) => {
+    try {
+      const backup = parseBackup(await file.text());
+      const existingIds = new Set(Object.keys(data.videos));
+      const newVideos = backup.videos.filter((v) => !existingIds.has(v.id));
+      newVideos.forEach((video) => dispatch({ t: 'addVideo', video }));
+      const knownIds = new Set([...existingIds, ...newVideos.map((v) => v.id)]);
+
+      // nomes já usados (inclui os que estamos importando agora, para não repetir)
+      const used: Playlist[] = [...data.playlists];
+      let created = 0;
+      backup.playlists.forEach((p) => {
+        const now = Date.now();
+        const playlist: Playlist = {
+          id: uid(),
+          name: freeName(p.name, used),
+          description: p.description,
+          videoIds: p.videoIds.filter((id) => knownIds.has(id)),
+          createdAt: p.createdAt ?? now,
+          updatedAt: now,
+        };
+        used.push(playlist);
+        dispatch({ t: 'createPlaylist', playlist });
+        created++;
+      });
+      toast(`Importado: ${created} playlist(s), ${newVideos.length} vídeo(s) novo(s).`, 'check_circle');
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Não consegui importar esse arquivo.', 'error');
+    } finally {
+      if (fileInput.current) fileInput.current.value = '';
+    }
+  };
+
   const all = useMemo(() => Object.values(data.videos).sort((a, b) => b.addedAt - a.addedAt), [data.videos]);
   const liked = data.favorites.map((id) => data.videos[id]).filter(Boolean);
   const recent = data.history.map((h) => ({ v: data.videos[h.videoId], at: h.at })).filter((x) => x.v);
 
   return (
     <>
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-headline text-headline-lg">Sua biblioteca</h1>
-        <Button icon="add" onClick={() => openModal({ kind: 'playlist' })}>Nova playlist</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button icon="download" onClick={exportLibrary}>Exportar</Button>
+          <Button icon="upload" onClick={() => fileInput.current?.click()}>Importar</Button>
+          <input ref={fileInput} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) importLibrary(f); }} />
+          <Button icon="add" onClick={() => openModal({ kind: 'playlist' })}>Nova playlist</Button>
+        </div>
       </div>
       <div role="tablist" className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 md:mx-0 md:px-0">
         {TABS.map((t) => (

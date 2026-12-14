@@ -3,7 +3,7 @@
 Conceito: um app com cara de player de música (estilo Spotify) para organizar vídeos do TikTok. Não é cópia do Spotify. O foco são os vídeos do TikTok.
 
 ## Prioridade alta
-- **Exportar e importar playlists em JSON.** Exportar uma playlist (ou a biblioteca inteira) para um arquivo `.json` e importar de volta, em outro aparelho ou depois de limpar o navegador. Ao importar, não duplicar vídeos já existentes.
+- ~~**Exportar e importar playlists em JSON.**~~ *Feito (14/12): botões Exportar e Importar na biblioteca. Importar não duplica vídeos e renomeia playlists com o mesmo nome.* Pendente: exportar só uma playlist. Exportar uma playlist (ou a biblioteca inteira) para um arquivo `.json` e importar de volta, em outro aparelho ou depois de limpar o navegador. Ao importar, não duplicar vídeos já existentes.
 
 ## Backlog (a definir)
 - Notas e avaliação por vídeo.
