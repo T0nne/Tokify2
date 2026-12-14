@@ -3,6 +3,7 @@ import type React from 'react';
 import { useStore } from '../store/store';
 import { LinkError, parseTikTokUrl, resolveTikTok, type Resolved } from '../lib/tiktok';
 import { navigate } from '../lib/router';
+import { isNative, nativeRead } from '../lib/native';
 import { plural } from '../lib/format';
 import { Button, Icon, PlaylistCover, Thumb } from './ui';
 
@@ -67,7 +68,7 @@ function AddUrl({ playlistId }: { playlistId?: string }) {
   const pasteFromClipboard = async () => {
     setErr('');
     try {
-      const t = (await navigator.clipboard.readText()).trim();
+      const t = (isNative() ? await nativeRead() : await navigator.clipboard.readText()).trim();
       if (t) setUrl(t);
       else setErr('A área de transferência está vazia. Copie o link no TikTok e tente de novo.');
     } catch {

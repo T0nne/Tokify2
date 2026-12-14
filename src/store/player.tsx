@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useStore } from './store';
 import { fetchVideoMeta, isFallbackTitle, playerSrc } from '../lib/tiktok';
 import type { Video } from '../types';
+import { nativeSend } from '../lib/native';
 
 /**
  * Controle do Embed Player oficial do TikTok via postMessage
@@ -322,7 +323,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const label = error ? 'erro' : blocked ? 'toque para continuar' : playing ? 'tocando' : buffering ? 'carregando' : 'pausado';
     try {
-      (window as unknown as { TokifyNative?: { setStatus?: (s: string) => void } }).TokifyNative?.setStatus?.(label);
+      nativeSend({ t: 'status', s: label });
     } catch { /* ignora */ }
   }, [playing, buffering, blocked, error]);
 
@@ -330,7 +331,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // No navegador comum a ponte não existe e nada acontece.
   useEffect(() => {
     try {
-      (window as unknown as { TokifyNative?: { setPlaying?: (on: boolean) => void } }).TokifyNative?.setPlaying?.(playing || wantPlay.current);
+      nativeSend({ t: 'playing', on: playing || wantPlay.current });
     } catch { /* ignora */ }
   }, [playing]);
 
@@ -354,7 +355,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const tick = () => {
       if (slot && slot.isConnected) {
         const r = slot.getBoundingClientRect();
-        Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px`, bottom: 'auto', width: `${r.width}px`, height: `${r.height}px`, opacity: '1', pointerEvents: 'auto', zIndex: '20' });
+        Object.assign(el.style, { left: `${r.left}px`, top: `${r.top}px`, bottom: 'auto', width: `${r.width}px`, height: `${r.height}px`, opacity: '1', pointerEvents: 'none', zIndex: '20' });
         raf = requestAnimationFrame(tick);
       }
     };

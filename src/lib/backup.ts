@@ -1,3 +1,4 @@
+import { isNative, nativeSave } from './native';
 import type { AppData, Playlist, Video } from '../types';
 
 /** Formato do arquivo de backup do Tokify (JSON). */
@@ -75,6 +76,7 @@ export function freeName(name: string, existing: Playlist[]): string {
 
 /** Baixa ou compartilha o arquivo. Usa o compartilhamento nativo quando existe (Android). */
 export async function saveBackupFile(text: string, filename: string): Promise<void> {
+  if (isNative()) { nativeSave(filename, text); return; }
   const file = new File([text], filename, { type: 'application/json' });
   try {
     if (navigator.canShare?.({ files: [file] })) {
