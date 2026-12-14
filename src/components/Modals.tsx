@@ -64,6 +64,17 @@ function AddUrl({ playlistId }: { playlistId?: string }) {
     } finally { setBusy(false); }
   };
 
+  const pasteFromClipboard = async () => {
+    setErr('');
+    try {
+      const t = (await navigator.clipboard.readText()).trim();
+      if (t) setUrl(t);
+      else setErr('A área de transferência está vazia. Copie o link no TikTok e tente de novo.');
+    } catch {
+      setErr('Não consegui acessar a área de transferência. Toque no campo e segure para colar.');
+    }
+  };
+
   const save = () => {
     if (!res) return;
     const exists = !!data.videos[res.video.id];
@@ -79,7 +90,10 @@ function AddUrl({ playlistId }: { playlistId?: string }) {
         <form onSubmit={check} className="flex flex-col gap-4">
           <label className="flex flex-col gap-2">
             <span className="text-label-md text-on-surface-variant">Link do vídeo</span>
-            <input autoFocus inputMode="url" onFocus={scrollFocusIntoView} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.tiktok.com/@usuario/video/…" className={inputCls} />
+            <div className="relative flex items-center">
+              <input autoFocus inputMode="url" onFocus={scrollFocusIntoView} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.tiktok.com/@usuario/video/…" className={`${inputCls} pr-24`} />
+              <button type="button" onClick={pasteFromClipboard} className="absolute right-2 px-3 py-1.5 rounded-full bg-surface-container-highest text-label-lg text-primary hover:bg-surface-bright transition-colors">Colar</button>
+            </div>
           </label>
           {err && <p role="alert" className="text-body-md text-error animate-fade-in">{err}</p>}
           <p className="text-label-md text-on-surface-variant text-pretty">
