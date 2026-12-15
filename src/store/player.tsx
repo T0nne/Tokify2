@@ -10,21 +10,16 @@ interface PlayerCtx {
   muted: boolean;
   time: number;
   duration: number;
-  /** compat: antigo progresso do iframe — sempre true depois que o player carrega */
   hasProgress: boolean;
-  /** compat: aviso de timeout do iframe — sempre false no player nativo */
   loadTimedOut: boolean;
-  /** compat: autoplay bloqueado — reflete o erro atual */
   blocked: boolean;
   error: string | null;
-  /** compat: iframe só era armado depois do play; no player nativo consideramos sempre armado */
   armed: boolean;
   toggle: () => void;
   seek: (s: number) => void;
   toggleMute: () => void;
   reload: () => void;
   skip: () => void;
-  /** compat: slot do iframe — no player nativo é no-op */
   setSlot: (el: HTMLElement | null) => void;
 }
 
@@ -37,6 +32,17 @@ export const usePlayer = () => {
 
 const needsMeta = (v: Video) => isFallbackTitle(v.title) || !v.thumbnail;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Ponte com o app Android nativo (TokifyNative). No navegador comum isso é no-op.
+function notifyNative(type: 'play' | 'pause' | 'stop') {
+  try {
+    if (typeof window !== 'undefined' && window.parent) {
+      window.parent.postMessage({ type: `tokify:${type}` }, window.location.origin);
+    }
+  } catch {
+    /* ignorar */
+  }
+}
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const { data, dispatch, next, prev, toast } = useStore();
@@ -57,7 +63,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const prevRef = useRef(prev); prevRef.current = prev;
   const metaTried = useRef(new Map<string, number>());
 
-  // 1. Carrega a URL do áudio quando a faixa muda
   useEffect(() => {
     if (!currentId || !cur) return;
 
@@ -102,7 +107,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     return () => { isCancelled = true; };
   }, [currentId, cur?.url, toast]);
 
-  // 2. Controles nativos
   const toggle = useCallback(() => {
     if (!videoRef.current) return;
     if (videoRef.current.paused) {
@@ -136,10 +140,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [currentId, cur]);
 
   const setSlot = useCallback((_el: HTMLElement | null) => {
-    // no-op: player nativo não usa slot do iframe
+    /* no-op */
   }, []);
 
-  // 3. Media Session API — tela de bloqueio / notificação
   const ms = typeof navigator !== 'undefined' && 'mediaSession' in navigator ? navigator.mediaSession : undefined;
 
   useEffect(() => {
@@ -196,7 +199,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     } catch { /* ignorar */ }
   }, [ms, duration, Math.floor(time)]);
 
-  // 4. Metadados
   const refreshMeta = useCallback(async (id: string) => {
     const v = dataRef.current.videos[id];
     if (!v || !needsMeta(v)) return;
@@ -275,13 +277,23 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           pointerEvents: 'none',
           zIndex: -1,
         }}
-        onPlay={() => { setPlaying(true); setBuffering(false); }}
-        onPause={() => setPlaying(false)}
+        onPlay={() => {
+          setPlaying(true);
+          setBuffering(false);
+          notifyNative('play');
+        }}
+        onPause={() => {
+          setPlaying(false);
+          notifyNative('pause');
+        }}
         onWaiting={() => setBuffering(true)}
         onPlaying={() => setBuffering(false)}
         onTimeUpdate={() => setTime(videoRef.current?.currentTime || 0)}
         onDurationChange={() => setDuration(videoRef.current?.duration || 0)}
-        onEnded={() => nextRef.current(true)}
+        onEnded={() => {
+          notifyNative('stop');
+          nextRef.current(true);
+        }}
         onError={() => {
           setError('Erro ao reproduzir a mídia.');
           setPlaying(false);
@@ -291,4 +303,4 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       />
     </C.Provider>
   );
-}
+    }
