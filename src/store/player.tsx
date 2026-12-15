@@ -10,11 +10,22 @@ interface PlayerCtx {
   muted: boolean;
   time: number;
   duration: number;
+  /** compat: antigo progresso do iframe — sempre true depois que o player carrega */
+  hasProgress: boolean;
+  /** compat: aviso de timeout do iframe — sempre false no player nativo */
+  loadTimedOut: boolean;
+  /** compat: autoplay bloqueado — reflete o erro atual */
+  blocked: boolean;
   error: string | null;
+  /** compat: iframe só era armado depois do play; no player nativo consideramos sempre armado */
+  armed: boolean;
   toggle: () => void;
   seek: (s: number) => void;
   toggleMute: () => void;
+  reload: () => void;
   skip: () => void;
+  /** compat: slot do iframe — no player nativo é no-op */
+  setSlot: (el: HTMLElement | null) => void;
 }
 
 const C = createContext<PlayerCtx | null>(null);
@@ -116,6 +127,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     nextRef.current(false);
   }, []);
 
+  const reload = useCallback(() => {
+    if (!currentId || !cur) return;
+    if (videoRef.current) {
+      videoRef.current.load();
+      videoRef.current.play().catch(() => { /* ignore */ });
+    }
+  }, [currentId, cur]);
+
+  const setSlot = useCallback((_el: HTMLElement | null) => {
+    // no-op: player nativo não usa slot do iframe
+  }, []);
+
   // 3. Media Session API — tela de bloqueio / notificação
   const ms = typeof navigator !== 'undefined' && 'mediaSession' in navigator ? navigator.mediaSession : undefined;
 
@@ -212,8 +235,26 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [videoCount, refreshMeta]);
 
   const value = useMemo<PlayerCtx>(
-    () => ({ ready, playing, buffering, muted, time, duration, error, toggle, seek, toggleMute, skip }),
-    [ready, playing, buffering, muted, time, duration, error, toggle, seek, toggleMute, skip],
+    () => ({
+      ready,
+      playing,
+      buffering,
+      muted,
+      time,
+      duration,
+      hasProgress: ready && duration > 0,
+      loadTimedOut: false,
+      blocked: error === 'Toque no play para iniciar.' || error === 'Bloqueado pelo navegador',
+      error,
+      armed: true,
+      toggle,
+      seek,
+      toggleMute,
+      reload,
+      skip,
+      setSlot,
+    }),
+    [ready, playing, buffering, muted, time, duration, error, toggle, seek, toggleMute, reload, skip, setSlot],
   );
 
   return (
@@ -250,4 +291,4 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       />
     </C.Provider>
   );
-  }
+}
