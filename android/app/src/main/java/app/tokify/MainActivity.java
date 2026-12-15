@@ -9,6 +9,8 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -48,6 +50,8 @@ public class MainActivity extends Activity {
         "}catch(e){}})();";
 
     private WebView web;
+    private ValueCallback<Uri[]> filePicked;
+    static final int REQ_FILE = 1001;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -81,6 +85,23 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 view.evaluateJavascript(KEEP_VISIBLE_JS, null);
+            }
+        });
+
+        // Seletor de arquivo (botão Importar): sem isso o WebView não abre nada ao tocar em "escolher arquivo"
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (filePicked != null) filePicked.onReceiveValue(null);
+                filePicked = callback;
+                try {
+                    startActivityForResult(params.createIntent(), REQ_FILE);
+                } catch (Exception e) {
+                    filePicked.onReceiveValue(null);
+                    filePicked = null;
+                    return false;
+                }
+                return true;
             }
         });
 
@@ -193,6 +214,16 @@ public class MainActivity extends Activity {
     protected void onPause() {
         // Não chamamos web.onPause(): assim o WebView (e o áudio) continua com o app em segundo plano.
         super.onPause();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_FILE && filePicked != null) {
+            Uri[] result = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+            filePicked.onReceiveValue(result);
+            filePicked = null;
+        }
     }
 
     @Override
